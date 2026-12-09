@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net11.0;net10.0</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <IsTestProject>false</IsTestProject>
     <RuntimeIdentifier>$(DefaultRuntimeIdentifier)</RuntimeIdentifier>
@@ -17,13 +17,22 @@
     <!-- HintPath (not ProjectReference): AssemblyRefScanner is an Exe/tool; ProjectReference into a
          self-contained AOT exe fails with NETSDK1150. Nested MSBuild builds a non-AOT copy first. -->
     <Reference Include="AssemblyRefScanner">
-      <HintPath>$(RepoRootPath)bin\AssemblyRefScanner\$(Configuration)\net10.0\AssemblyRefScanner.dll</HintPath>
+      <HintPath>$(RepoRootPath)bin\AssemblyRefScanner\$(Configuration)\$(TargetFramework)\AssemblyRefScanner.dll</HintPath>
     </Reference>
   </ItemGroup>
 
-  <Target Name="BuildAssemblyRefScanner" BeforeTargets="ResolveAssemblyReferences">
+  <Target Name="BuildAssemblyRefScanner" BeforeTargets="ResolveAssemblyReferences" Condition="'$(TargetFramework)' != ''">
     <MSBuild Projects="$(MSBuildThisFileDirectory)..\..\src\AssemblyRefScanner\AssemblyRefScanner.csproj"
              Targets="Build"
-             Properties="Configuration=$(Configuration);TargetFramework=net10.0;RuntimeIdentifier=;SelfContained=false;PublishAot=false;NativeAOT=;_IsPublishing=" />
+             Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework);RuntimeIdentifier=;SelfContained=false;PublishAot=false;NativeAOT=;_IsPublishing=" />
+  </Target>
+
+  <!-- The SDK's Publish target doesn't support multi-targeting, so publish each target framework separately. -->
+  <Target Name="PublishAllTargetFrameworks">
+    <ItemGroup>
+      <_PublishTargetFramework Include="$(TargetFrameworks)" />
+    </ItemGroup>
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Publish"
+             Properties="TargetFramework=%(_PublishTargetFramework.Identity)" BuildInParallel="true" />
   </Target>
 </Project>
